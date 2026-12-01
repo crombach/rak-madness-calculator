@@ -8,4 +8,6 @@
   background-color: pick-tint($rule-required, var(--rak-surface-raised));
   color: var(--rak-required-on-light);
   white-space: nowrap;
+  // The word is stored in lowercase, which the hidden text for a screen reader wants.
+  text-transform: capitalize;
 }
