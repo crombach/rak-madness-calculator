@@ -1,10 +1,11 @@
 @use "../../styles/picks" as *;
 
-// Badge shown next to a PickBadge when the active user must win the pick to avoid a knockout
+// Shown beside a PickBadge where the reader's player must win the pick to avoid a
+// knockout. Red ink on a thin red tint, as the Player Analysis must-win chip, so it
+// never reads as the red fill of a missed pick.
 .must-win-badge {
   @include badge;
-  background-color: var(--rak-danger-300);
-  color: var(--rak-text-on-pale);
+  background-color: pick-tint($rule-required, var(--rak-surface-raised));
+  color: var(--rak-required-on-light);
   white-space: nowrap;
-  text-transform: uppercase;
 }
