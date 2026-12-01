@@ -3,6 +3,7 @@ import { GameStatus, HomeAway } from "../../types/ESPN";
 import { GameSide, LeagueResult } from "../../types/LeagueResult";
 import { PlayerScore } from "../../types/RakMadnessScores";
 import { GameSpread, WeekGame } from "../../types/WeekGame";
+import useMyMustWinLabels from "../../hooks/useMyMustWinLabels";
 import useTeamLogoUrl from "../../hooks/useTeamLogoUrl";
 import getClasses from "../../utils/getClasses";
 import observeResize from "../../utils/observeResize";
@@ -15,12 +16,11 @@ import {
   scoringTeam,
 } from "./gameStatusText";
 import CountBadge from "../countBadge/CountBadge";
+import MustWinBadge from "../mustWinBadge/MustWinBadge";
 import PickBadge from "../pickBadge/PickBadge";
 import Scoreline, { outcomeClasses, SideOutcome } from "./Scoreline";
 import useScorelineFit from "./useScorelineFit";
 import "./GameStatusSummary.scss";
-import useMyMustWinLabels from "../../hooks/useMyMustWinLabels";
-import MustWinBadge from "../mustWinBadge/MustWinBadge";
 
 /**
  * Which side hosts, read out ahead of its name to a screen reader alone. The page shows
@@ -186,7 +186,6 @@ function Game({
 }: {
   game: WeekGame;
   result: LeagueResult;
-  spread?: GameSpread;
   myPick?: string;
   split?: PickSplit;
   /** What a side wears over its name, or nothing where either side has no mark. */
@@ -196,6 +195,7 @@ function Game({
 }) {
   const [scoreline, shortNames] = useScorelineFit(result.id);
   const [lead, wrapped] = useWraps<HTMLDivElement>();
+  const isMustWin = useMyMustWinLabels().has(game.label);
   const kickoff = kickoffParts(result.date);
   // The link rides with the place, not the kickoff, so it holds the strip's end
   // when the halves stack. A game ESPN sent no address for still carries it.
@@ -255,7 +255,6 @@ function Game({
       />
     </span>
   );
-  const isMustWin = useMyMustWinLabels().has(game.label);
   return (
     <>
       <div

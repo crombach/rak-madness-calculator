@@ -1,10 +1,19 @@
+import type { Mock } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { GameStatus, HomeAway } from "../../types/ESPN";
 import { LeagueResult } from "../../types/LeagueResult";
 import { League } from "../../types/League";
 import { WeekGame } from "../../types/WeekGame";
 import { stubMatchMedia } from "../../setupTests";
+import useMyMustWinLabels from "../../hooks/useMyMustWinLabels";
 import GameStatusSummary from "./GameStatusSummary";
+
+vi.mock("../../hooks/useMyMustWinLabels", () => ({ default: vi.fn() }));
+const mockMustWin = useMyMustWinLabels as Mock;
+
+beforeEach(() => {
+  mockMustWin.mockReturnValue(new Set());
+});
 
 const KICKOFF = new Date("2024-10-06T17:00:00Z");
 
@@ -759,5 +768,23 @@ describe("GameStatusSummary, a game yet to kick off", () => {
     });
     render(<GameStatusSummary game={game(overtime)} result={overtime} />);
     expect(screen.getByText("Final/OT")).toBeInTheDocument();
+  });
+});
+
+describe("GameStatusSummary, the must-win badge", () => {
+  it("shows beside the reader's pick on a game the reader must win", () => {
+    mockMustWin.mockReturnValue(new Set(["P1"]));
+    render(
+      <GameStatusSummary game={game(result())} result={result()} myPick="KC" />,
+    );
+    expect(screen.getByText("must win")).toBeInTheDocument();
+  });
+
+  it("is absent on a game the reader need not win", () => {
+    mockMustWin.mockReturnValue(new Set(["P2"]));
+    render(
+      <GameStatusSummary game={game(result())} result={result()} myPick="KC" />,
+    );
+    expect(screen.queryByText("must win")).not.toBeInTheDocument();
   });
 });
