@@ -19,6 +19,8 @@ import PickBadge from "../pickBadge/PickBadge";
 import Scoreline, { outcomeClasses, SideOutcome } from "./Scoreline";
 import useScorelineFit from "./useScorelineFit";
 import "./GameStatusSummary.scss";
+import useMyMustWinLabels from "../../hooks/useMyMustWinLabels";
+import MustWinBadge from "../mustWinBadge/MustWinBadge";
 
 /**
  * Which side hosts, read out ahead of its name to a screen reader alone. The page shows
@@ -175,13 +177,14 @@ function hasLogos(result: LeagueResult): boolean {
  * of those is read off the game on screen rather than guessed at.
  */
 function Game({
+  game,
   result,
-  spread,
   logo,
   gamecastHref,
   myPick,
   split,
 }: {
+  game: WeekGame;
   result: LeagueResult;
   spread?: GameSpread;
   myPick?: string;
@@ -213,7 +216,7 @@ function Game({
   // Only once the game is over, which is when the sentence under the scores says the
   // same thing. A side ahead at half time has won nothing yet.
   const isOver = result.status === GameStatus.FINAL;
-  const scored = isOver ? scoringTeam(result, spread) : undefined;
+  const scored = isOver ? scoringTeam(result, game.spread) : undefined;
   // Both sides where the game is over and nobody scored, a push or tie with no line
   // to beat, since the pool gives everybody the point, so any pick was on a scoring
   // side.
@@ -244,14 +247,15 @@ function Game({
       )}
       <PickBadge
         pick={
-          spread != null
-            ? `${side.team.abbreviation} ${sideLine(spread, side.team.abbreviation)}`
+          game.spread != null
+            ? `${side.team.abbreviation} ${sideLine(game.spread, side.team.abbreviation)}`
             : side.team.abbreviation
         }
         outcome={outcomeOf(side)}
       />
     </span>
   );
+  const isMustWin = useMyMustWinLabels().has(game.label);
   return (
     <>
       <div
@@ -265,6 +269,12 @@ function Game({
               pick={myPick}
               outcome={pickedSide != null ? outcomeOf(pickedSide) : undefined}
             />
+            {isMustWin && (
+              <>
+                {" "}
+                <MustWinBadge />
+              </>
+            )}
           </p>
         )}
         <p className="game-status__picks">
@@ -281,7 +291,7 @@ function Game({
         ref={scoreline}
       >
         <Side homeAway={HomeAway.AWAY} {...sideProps(result.away)} />
-        <Scoreline result={result} spread={spread} outcomeOf={outcomeOf} />
+        <Scoreline result={result} spread={game.spread} outcomeOf={outcomeOf} />
         <Side homeAway={HomeAway.HOME} {...sideProps(result.home)} />
       </div>
       {/* Under the scoreline rather than over it. The game is what the dialog was
@@ -342,8 +352,8 @@ export default function GameStatusSummary({
   return (
     <div className="game-status">
       <Game
+        game={game}
         result={shown}
-        spread={game.spread}
         gamecastHref={gamecastUrl(game.league, shown.id)}
         myPick={myPick}
         split={players != null ? pickSplit(players, game, shown) : undefined}

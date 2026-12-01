@@ -1,0 +1,10 @@
+@use "../../styles/picks" as *;
+
+// Badge shown next to a PickBadge when the active user must win the pick to avoid a knockout
+.must-win-badge {
+  @include badge;
+  background-color: var(--rak-danger-300);
+  color: var(--rak-text-on-pale);
+  white-space: nowrap;
+  text-transform: uppercase;
+}
