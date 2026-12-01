@@ -34,6 +34,7 @@ a touch phone: Playwright `isMobile` and `hasTouch`, no hover, no refresh button
 - [`components/results/`](components/results/CLAUDE.md) — results routes, layout, redirect
 - [`components/settings/`](components/settings/CLAUDE.md) — name, theme, and options, in a dialog
 - [`components/knockouts/`](components/knockouts/CLAUDE.md) — who each game knocks out, or knocked out
+- [`components/mustWinBadge/`](components/mustWinBadge/CLAUDE.md) — badge to indicate a must-win game
 - [`components/table/`](components/table/CLAUDE.md) — shared frame and the results tables
 - [`components/toaster/`](components/toaster/CLAUDE.md) — toast notification renderer
 - [`context/`](context/CLAUDE.md) — app data, toast, and analysis providers

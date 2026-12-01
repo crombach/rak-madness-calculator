@@ -17,7 +17,8 @@ import {
 } from "../../../utils/scoring/gameColumns";
 import { fillStatus } from "../../../utils/scoring/getPickResults";
 import useMyMustWinLabels from "../../../hooks/useMyMustWinLabels";
-import GameId, { MUST_WIN_WORD } from "../../gameId/GameId";
+import GameId from "../../gameId/GameId";
+import { MUST_WIN_WORD } from "../../mustWinBadge/MustWinBadge";
 import PlayerName, { MissingPlayerName } from "../playerName/PlayerName";
 import TableShell, {
   PICK_COL_CLASS,

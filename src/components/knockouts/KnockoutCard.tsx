@@ -11,7 +11,8 @@ import { Tiebreaker } from "../../types/RakMadnessScores";
 import { KnockoutGame } from "../../utils/scoring/knockoutTypes";
 import Button from "../button/Button";
 import CountBadge from "../countBadge/CountBadge";
-import GameId, { MUST_WIN_WORD } from "../gameId/GameId";
+import GameId from "../gameId/GameId";
+import { MUST_WIN_WORD } from "../mustWinBadge/MustWinBadge";
 import useMyMustWinLabels from "../../hooks/useMyMustWinLabels";
 import GameMark, {
   PlayerCountMark,
