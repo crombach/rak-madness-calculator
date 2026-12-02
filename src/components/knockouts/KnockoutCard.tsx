@@ -219,8 +219,7 @@ function KnockoutCard({
           })}
         </div>
       )}
-    </li>
-  );
+  </li>
 }
 
 // A poll toggles the page's busy bar twice, with no card's props changed.
