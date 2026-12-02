@@ -303,13 +303,41 @@ export default function getKnockouts(scores: RakMadnessScores): KnockoutGames {
   const columns = columnsOf(scores.scores);
   const pointsGame = pointsGameOf(scores.scores);
 
-  const games = columns.flatMap(({ label }): Array<KnockoutGame> => {
+  // Check which MondayNight ranges have been "decided" by MNF point values reaching.
+  // We check BEFORE the game finishes, using the live/ongoing score to see if
+  // any players' minimum-only MNF requirements have been reached.
+  const decidedRanges = new Set<string>();
+  const pointsGameValue = scores.tiebreaker;
+  for (const range of mustWin?.mondayNight ?? []) {
+    if (range.kind === "range") {
+      const key = `${range.min}:${range.max}`;
+      if (range.min != null && range.max == null && pointsGameValue >= range.min) {
+        decidedRanges.add(key);
+      }
+    }
+  }
+
+  // Apply filtering logic: when MNF is settled, show only decided ranges to highlight
+  // players who have already met their MNF point requirement before the game ends.
+  const filtered = (ranges: Array<KnockoutMondayNight>) => {
+    if (decidedRanges.size === 0) return ranges;
+    return ranges.filter((range) => {
+      if (range.kind !== "range") return true; // Always show non-range MNF
+      const key = `${range.min}:${range.max}`;
+      return decidedRanges.has(key);
+    });
+  };
+
+  const games = columns.flatMap(({ label }: { label: string }) => {
     const sides = sidesByLabel.get(label) ?? new Map<string, KnockoutSide>();
     const tiers = knockouts.tiebreakersByLabel.get(label);
-    const mondayNight =
-      label === pointsGame && open.has(label) && mustWin?.mondayNight.length
-        ? mustWin.mondayNight
-        : undefined;
+    let mondayNight = mustWin?.mondayNight;
+
+    if (label === pointsGame && open.has(label)) {
+      // Filter ranges to only show decided ones
+      mondayNight = filtered(mondayNight ?? []);
+    }
+
     if (sides.size === 0 && tiers == null && mondayNight == null) return [];
     const weekGame = scores.games?.find((it) => it.label === label);
     const away = weekGame?.result?.away.team.abbreviation;

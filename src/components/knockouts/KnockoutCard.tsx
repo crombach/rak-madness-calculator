@@ -34,9 +34,6 @@ const TIEBREAKER_NAMES: Record<Tiebreaker, string> = {
 /** How many rows of names a folded side shows. */
 const FOLDED_ROWS = 3;
 
-/** The columns `.knockouts__players` lays out at the narrowest supported width. */
-const BASE_COLUMNS = 2;
-
 /**
  * A side's players, the reader first so a fold never hides them. Each is filled
  * with the tables' name-cell hue for whether they can still win. Only an open
@@ -94,8 +91,8 @@ function Side({
                 >
                   {label}
                 </button>
-              )}
-            </li>
+              )
+            }
           );
         })}
       </ul>
