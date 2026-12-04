@@ -284,12 +284,11 @@ function knockoutSides(scores: RakMadnessScores): {
 }
 
 /**
- * The Points game's total so far, which its MNF Points ranges are measured against
+ * The Points game's running total, which its MNF Points ranges are measured against
  * while that game is still being played. Undefined where no result answers it. Zero
- * before kickoff, which meets no range: `getMustWin` never asks for a minimum at or
- * below zero.
+ * before kickoff, which rules out no range, since no range asks below zero.
  */
-function livePointsOf(
+function runningTotalOf(
   scores: RakMadnessScores,
   pointsGame: string | undefined,
 ): number | undefined {
@@ -306,10 +305,9 @@ function livePointsOf(
  * The open games are read off `getMustWin`, a verdict per pick per player, never
  * the route search, so they answer above `MAX_SEARCHED_GAMES` too.
  *
- * While the Points game is being played, a range that asks only for a minimum is
- * already made once that game's total so far reaches it, and the total never comes
- * back down. Once one range reads made, the game names only the made ones, so the
- * reader sees who has already won the MNF Points instead of who is still waiting.
+ * While the Points game is being played its total only climbs, so a range whose top
+ * that total has passed can no longer land and names nobody. The ranges that can
+ * still land share the row, whether or not the total has reached them already.
  */
 export default function getKnockouts(scores: RakMadnessScores): KnockoutGames {
   const open = new Set(remainingGames(scores.scores).map((game) => game.label));
@@ -322,23 +320,28 @@ export default function getKnockouts(scores: RakMadnessScores): KnockoutGames {
   ]);
   const columns = columnsOf(scores.scores);
   const pointsGame = pointsGameOf(scores.scores);
-  const livePoints = livePointsOf(scores, pointsGame);
+  const runningTotal = runningTotalOf(scores, pointsGame);
 
   /**
    * Who needs each MNF Points range on the open Points game, lowest range first,
-   * or nothing where no player needs one. Measured against the live total, the
-   * made ranges alone are named once any of them is made.
+   * or nothing where no player needs one. Read against the running total: only the
+   * ranges that can still land, which a total above the range's top rules out.
+   *
+   * Filtered here alone. A player's own analysis still names a range the running
+   * total has passed, since that answer and this one reach different places.
    */
   const rangesOf = (label: string): Array<KnockoutMondayNight> | undefined => {
     if (mustWin == null || label !== pointsGame || !open.has(label))
       return undefined;
     const { mondayNight } = mustWin;
-    if (mondayNight.length === 0) return undefined;
-    const made = mondayNight.filter(
-      ({ points: { min, max } }) =>
-        livePoints != null && min != null && max == null && min <= livePoints,
-    );
-    return made.length === 0 ? mondayNight : made;
+    // With no result to read a total off, nothing is ruled out yet.
+    const reachable =
+      runningTotal == null
+        ? mondayNight
+        : mondayNight.filter(
+            ({ points: { max } }) => max == null || max >= runningTotal,
+          );
+    return reachable.length === 0 ? undefined : reachable;
   };
 
   const games = columns.flatMap(({ label }): Array<KnockoutGame> => {
