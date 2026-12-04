@@ -284,12 +284,32 @@ function knockoutSides(scores: RakMadnessScores): {
 }
 
 /**
+ * The Points game's total so far, which its MNF Points ranges are measured against
+ * while that game is still being played. Undefined where no result answers it. Zero
+ * before kickoff, which meets no range: `getMustWin` never asks for a minimum at or
+ * below zero.
+ */
+function livePointsOf(
+  scores: RakMadnessScores,
+  pointsGame: string | undefined,
+): number | undefined {
+  if (pointsGame == null) return undefined;
+  return scores.games?.find(({ label }) => label === pointsGame)?.result
+    ?.totalScore;
+}
+
+/**
  * Each open game someone must win, with the players it knocks out whichever way
  * it falls, the open Points game with who needs each MNF Points range, and each
  * final game with the players it knocked out.
  *
  * The open games are read off `getMustWin`, a verdict per pick per player, never
  * the route search, so they answer above `MAX_SEARCHED_GAMES` too.
+ *
+ * While the Points game is being played, a range that asks only for a minimum is
+ * already made once that game's total so far reaches it, and the total never comes
+ * back down. Once one range reads made, the game names only the made ones, so the
+ * reader sees who has already won the MNF Points instead of who is still waiting.
  */
 export default function getKnockouts(scores: RakMadnessScores): KnockoutGames {
   const open = new Set(remainingGames(scores.scores).map((game) => game.label));
@@ -302,41 +322,29 @@ export default function getKnockouts(scores: RakMadnessScores): KnockoutGames {
   ]);
   const columns = columnsOf(scores.scores);
   const pointsGame = pointsGameOf(scores.scores);
+  const livePoints = livePointsOf(scores, pointsGame);
 
-  // Check which MondayNight ranges have been "decided" by MNF point values reaching.
-  // We check BEFORE the game finishes, using the live/ongoing score to see if
-  // any players' minimum-only MNF requirements have been reached.
-  const decidedRanges = new Set<string>();
-  const pointsGameValue = scores.tiebreaker;
-  for (const range of mustWin?.mondayNight ?? []) {
-    if (range.kind === "range") {
-      const key = `${range.min}:${range.max}`;
-      if (range.min != null && range.max == null && pointsGameValue >= range.min) {
-        decidedRanges.add(key);
-      }
-    }
-  }
-
-  // Apply filtering logic: when MNF is settled, show only decided ranges to highlight
-  // players who have already met their MNF point requirement before the game ends.
-  const filtered = (ranges: Array<KnockoutMondayNight>) => {
-    if (decidedRanges.size === 0) return ranges;
-    return ranges.filter((range) => {
-      if (range.kind !== "range") return true; // Always show non-range MNF
-      const key = `${range.min}:${range.max}`;
-      return decidedRanges.has(key);
-    });
+  /**
+   * Who needs each MNF Points range on the open Points game, lowest range first,
+   * or nothing where no player needs one. Measured against the live total, the
+   * made ranges alone are named once any of them is made.
+   */
+  const rangesOf = (label: string): Array<KnockoutMondayNight> | undefined => {
+    if (mustWin == null || label !== pointsGame || !open.has(label))
+      return undefined;
+    const { mondayNight } = mustWin;
+    if (mondayNight.length === 0) return undefined;
+    const made = mondayNight.filter(
+      ({ points: { min, max } }) =>
+        livePoints != null && min != null && max == null && min <= livePoints,
+    );
+    return made.length === 0 ? mondayNight : made;
   };
 
-  const games = columns.flatMap(({ label }: { label: string }) => {
+  const games = columns.flatMap(({ label }): Array<KnockoutGame> => {
     const sides = sidesByLabel.get(label) ?? new Map<string, KnockoutSide>();
     const tiers = knockouts.tiebreakersByLabel.get(label);
-    let mondayNight = mustWin?.mondayNight;
-
-    if (label === pointsGame && open.has(label)) {
-      // Filter ranges to only show decided ones
-      mondayNight = filtered(mondayNight ?? []);
-    }
+    const mondayNight = rangesOf(label);
 
     if (sides.size === 0 && tiers == null && mondayNight == null) return [];
     const weekGame = scores.games?.find((it) => it.label === label);
