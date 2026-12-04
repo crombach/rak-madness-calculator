@@ -284,12 +284,30 @@ function knockoutSides(scores: RakMadnessScores): {
 }
 
 /**
+ * The Points game's running total, which its MNF Points ranges are measured against
+ * while that game is still being played. Undefined where no result answers it. Zero
+ * before kickoff, which rules out no range, since no range asks below zero.
+ */
+function runningTotalOf(
+  scores: RakMadnessScores,
+  pointsGame: string | undefined,
+): number | undefined {
+  if (pointsGame == null) return undefined;
+  return scores.games?.find(({ label }) => label === pointsGame)?.result
+    ?.totalScore;
+}
+
+/**
  * Each open game someone must win, with the players it knocks out whichever way
  * it falls, the open Points game with who needs each MNF Points range, and each
  * final game with the players it knocked out.
  *
  * The open games are read off `getMustWin`, a verdict per pick per player, never
  * the route search, so they answer above `MAX_SEARCHED_GAMES` too.
+ *
+ * While the Points game is being played its total only climbs, so a range whose top
+ * that total has passed can no longer land and names nobody. The ranges that can
+ * still land share the row, whether or not the total has reached them already.
  */
 export default function getKnockouts(scores: RakMadnessScores): KnockoutGames {
   const open = new Set(remainingGames(scores.scores).map((game) => game.label));
@@ -302,14 +320,35 @@ export default function getKnockouts(scores: RakMadnessScores): KnockoutGames {
   ]);
   const columns = columnsOf(scores.scores);
   const pointsGame = pointsGameOf(scores.scores);
+  const runningTotal = runningTotalOf(scores, pointsGame);
+
+  /**
+   * Who needs each MNF Points range on the open Points game, lowest range first,
+   * or nothing where no player needs one. Read against the running total: only the
+   * ranges that can still land, which a total above the range's top rules out.
+   *
+   * Filtered here alone. A player's own analysis still names a range the running
+   * total has passed, since that answer and this one reach different places.
+   */
+  const rangesOf = (label: string): Array<KnockoutMondayNight> | undefined => {
+    if (mustWin == null || label !== pointsGame || !open.has(label))
+      return undefined;
+    const { mondayNight } = mustWin;
+    // With no result to read a total off, nothing is ruled out yet.
+    const reachable =
+      runningTotal == null
+        ? mondayNight
+        : mondayNight.filter(
+            ({ points: { max } }) => max == null || max >= runningTotal,
+          );
+    return reachable.length === 0 ? undefined : reachable;
+  };
 
   const games = columns.flatMap(({ label }): Array<KnockoutGame> => {
     const sides = sidesByLabel.get(label) ?? new Map<string, KnockoutSide>();
     const tiers = knockouts.tiebreakersByLabel.get(label);
-    const mondayNight =
-      label === pointsGame && open.has(label) && mustWin?.mondayNight.length
-        ? mustWin.mondayNight
-        : undefined;
+    const mondayNight = rangesOf(label);
+
     if (sides.size === 0 && tiers == null && mondayNight == null) return [];
     const weekGame = scores.games?.find((it) => it.label === label);
     const away = weekGame?.result?.away.team.abbreviation;

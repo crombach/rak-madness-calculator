@@ -4,7 +4,7 @@ import { PlayerAnalysis } from "../../types/PlayerAnalysis";
 import getPlayerAnalysis, { MAX_SEARCHED_GAMES } from "./getPlayerAnalysis";
 import getKnockouts, { KnockoutGames } from "./getKnockouts";
 import parsePick from "./parsePick";
-import { finalGame, upcomingGame } from "./leagueResultFixtures";
+import { finalGame, liveGame, upcomingGame } from "./leagueResultFixtures";
 import applyKnockouts from "./applyKnockouts";
 import comparePlayerScores from "./comparePlayerScores";
 import { pick, player, week } from "./scoringTestFixtures";
@@ -343,6 +343,98 @@ describe("getKnockouts", () => {
       { points: { kind: "range", max: 44 }, players: ["Alice"] },
       { points: { kind: "range", min: 45, max: 54 }, players: ["Bob"] },
       { points: { kind: "range", min: 55 }, players: ["Carol"] },
+    ]);
+  });
+
+  it("keeps the MNF Points range the live Points total has already reached", () => {
+    // Alice needs at least 43 and Bob at most 42. 46 points read so far are past
+    // the top of Bob's range and cannot come back down, so only Alice is named.
+    const players = (name: string, tiebreakerPick: number) =>
+      player({ name, total: 5, pro: [pick("KC")], tiebreakerPick });
+    const scores = week([players("Alice", 45), players("Bob", 40)]);
+    scores.games = [pointsGame(24, 22)];
+
+    expect(getKnockouts(scores).games[0].mondayNight).toEqual([
+      { points: { kind: "range", min: 43 }, players: ["Alice"] },
+    ]);
+  });
+
+  it("names every MNF Points range while the live Points total reaches none", () => {
+    // Alice needs at least 43 and Bob at most 42, and 20 points read so far rule
+    // out neither of them.
+    const players = (name: string, tiebreakerPick: number) =>
+      player({ name, total: 5, pro: [pick("KC")], tiebreakerPick });
+    const scores = week([players("Alice", 45), players("Bob", 40)]);
+    scores.games = [pointsGame(10, 10)];
+
+    expect(getKnockouts(scores).games[0].mondayNight).toEqual([
+      { points: { kind: "range", max: 42 }, players: ["Bob"] },
+      { points: { kind: "range", min: 43 }, players: ["Alice"] },
+    ]);
+  });
+
+  it("keeps a MNF Points range whose top the live Points total reaches exactly", () => {
+    // 42 points read so far sit on the top of Bob's range, not above it, so both
+    // ranges can still land.
+    const players = (name: string, tiebreakerPick: number) =>
+      player({ name, total: 5, pro: [pick("KC")], tiebreakerPick });
+    const scores = week([players("Alice", 45), players("Bob", 40)]);
+    scores.games = [pointsGame(42, 0)];
+
+    expect(getKnockouts(scores).games[0].mondayNight).toEqual([
+      { points: { kind: "range", max: 42 }, players: ["Bob"] },
+      { points: { kind: "range", min: 43 }, players: ["Alice"] },
+    ]);
+  });
+
+  it("names every MNF Points range before the Points game has a result", () => {
+    // With no points read at all, nothing is ruled out.
+    const players = (name: string, tiebreakerPick: number) =>
+      player({ name, total: 5, pro: [pick("KC")], tiebreakerPick });
+    const scores = week([players("Alice", 45), players("Bob", 40)]);
+    scores.games = [unplayedPointsGame()];
+
+    expect(getKnockouts(scores).games[0].mondayNight).toEqual([
+      { points: { kind: "range", max: 42 }, players: ["Bob"] },
+      { points: { kind: "range", min: 43 }, players: ["Alice"] },
+    ]);
+  });
+
+  it("drops the MNF Points ranges the live Points total has passed the top of", () => {
+    // Carol needs at least 55, Bob the 45 to 54 band, Alice at most 44. 56 points
+    // read so far are out of Bob's and Alice's reach, so only Carol is named.
+    const players = (name: string, tiebreakerPick: number) =>
+      player({ name, total: 5, pro: [pick("KC")], tiebreakerPick });
+    const scores = week([
+      players("Carol", 60),
+      players("Bob", 49),
+      players("Alice", 40),
+    ]);
+    scores.games = [pointsGame(30, 26)];
+
+    expect(getKnockouts(scores).games[0].mondayNight).toEqual([
+      { points: { kind: "range", min: 55 }, players: ["Carol"] },
+    ]);
+  });
+
+  it("keeps a MNF Points range still within reach of the live Points total", () => {
+    // Dan needs at least 52, which 47 points read so far leaves open, so it shares
+    // the row with Carol's already reached 45 and Bob's still live at most 51. Only
+    // Alice's at most 44 is out of reach.
+    const players = (name: string, tiebreakerPick: number, side: string) =>
+      player({ name, total: 5, pro: [pick(side)], tiebreakerPick });
+    const scores = week([
+      players("Alice", 40, "KC"),
+      players("Bob", 45, "CIN"),
+      players("Carol", 49, "KC"),
+      players("Dan", 58, "CIN"),
+    ]);
+    scores.games = [pointsGame(24, 23)];
+
+    expect(getKnockouts(scores).games[0].mondayNight).toEqual([
+      { points: { kind: "range", max: 51 }, players: ["Bob"] },
+      { points: { kind: "range", min: 45 }, players: ["Carol"] },
+      { points: { kind: "range", min: 52 }, players: ["Dan"] },
     ]);
   });
 
@@ -866,5 +958,25 @@ function bothGame(
       date: new Date("2024-10-06T17:00:00Z"),
       ...(finishedAt != null && { finishedAt: new Date(finishedAt) }),
     },
+  };
+}
+
+/** The Points game as it is played, with the points its sides hold so far. */
+function pointsGame(homeScore: number, awayScore: number) {
+  return {
+    label: "P1",
+    league: League.PRO,
+    name: "CIN at KC",
+    result: liveGame({ home: "KC", away: "CIN", homeScore, awayScore }),
+  };
+}
+
+/** The Points game before kickoff, when ESPN has no result for it. */
+function unplayedPointsGame() {
+  return {
+    label: "P1",
+    league: League.PRO,
+    name: "CIN at KC",
+    result: upcomingGame({ home: "KC", away: "CIN" }),
   };
 }
